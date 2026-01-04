@@ -1,0 +1,4 @@
+[submodule "freeipa-container"]
+	path = src/freeipa-container
+	url = git@github.com:freeipa/freeipa-container.git
+	branch = master
