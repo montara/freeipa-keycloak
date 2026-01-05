@@ -9,7 +9,7 @@ services:
     # If you need SSH access, check out the freeipa-keyclock submodule
     # in src/freeipa-container, build the image, and put it into your
     # local Docker registry.
-    image: local/freeipa-server:latest
+    image: localhost/freeipa-server:latest
     container_name: freeipa
     stdin_open: true
     tty: true
@@ -55,6 +55,8 @@ services:
       - "9445:9445"
       # SSH for easy debugging
       - "22:22"
+    networks:
+      - server_network
     tmpfs:
       - /run
       - /tmp
@@ -64,7 +66,7 @@ services:
 
 ## Keycloak and Postgres services
   keycloak:
-    image: quay.io/keycloak/keycloak:26.1.2
+    image: keycloak/keycloak:26.4
     command: start-dev
     environment:
       - KC_DB=$KC_DB
@@ -79,6 +81,8 @@ services:
     ports:
       - "8080:8080"
       - "9000:9000"
+    networks:
+      - server_network
     depends_on:
       postgres:
         condition: service_healthy
@@ -96,6 +100,8 @@ services:
       POSTGRES_PASSWORD: $KC_DB_PASSWORD
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    networks:
+      - server_network
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U keycloak"]
       interval: 10s
@@ -105,3 +111,8 @@ services:
 volumes:
   freeipa_data: {}
   postgres_data: {}
+
+networks:
+   server_network:
+    name: server_network
+    external: true
