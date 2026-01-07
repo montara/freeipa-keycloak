@@ -1,5 +1,3 @@
-version: '3'
-
 # volumes defined at the end of the file
 
 services:
@@ -9,13 +7,16 @@ services:
     # If you need SSH access, check out the freeipa-keyclock submodule
     # in src/freeipa-container, build the image, and put it into your
     # local Docker registry.
-    image: local/freeipa-server:latest
+    image: localhost/freeipa-server:latest
     container_name: freeipa
+    cgroup: host
     stdin_open: true
     tty: true
     sysctls:
       - net.ipv6.conf.all.disable_ipv6=0
     hostname: $IPA_HOSTNAME
+    env_file:
+      - stack.env
     environment:
       # - DEBUG_TRACE=1
       - IPA_SERVER_IP=$IPA_SERVER_IP
@@ -29,6 +30,7 @@ services:
     command:
       - --admin-password=$IPA_ADMIN_PASSWORD
       - --ds-password=$IPA_DS_PASSWORD
+      - --readonly
       - -U
       - --realm=$IPA_REALM
     ports:
@@ -55,30 +57,45 @@ services:
       - "9445:9445"
       # SSH for easy debugging
       - "22:22"
+    networks:
+      ipa-network:
+        ipv4_address: 192.168.43.49
     tmpfs:
       - /run
       - /tmp
     volumes:
-      - $IPA_DATA_PATH:/data:Z
-      - /sys/fs/cgroup:/sys/fs/cgroup:ro
+      - $IPA_DATA_PATH/freeipa:/data
 
 ## Keycloak and Postgres services
   keycloak:
-    image: quay.io/keycloak/keycloak:26.1.2
-    command: start-dev
+    image: keycloak/keycloak:26.4
+    command: start
+    env_file:
+      - stack.env
     environment:
-      - KC_DB=$KC_DB
-      - KC_DB_URL_HOST=$KC_DB_URL_HOST
-      - KC_DB_URL_DATABASE=$KC_DB_URL_DATABASE
-      - KC_DB_USERNAME=$KC_DB_USERNAME
-      - KC_DB_PASSWORD=$KC_DB_PASSWORD
-      - KC_DB_SCHEMA=$KC_DB_SCHEMA
-      - KEYCLOAK_ADMIN=$KEYCLOAK_ADMIN
-      - KEYCLOAK_ADMIN_PASSWORD=$KEYCLOAK_ADMIN_PASSWORD
-
+      - KC_DB=$PG_DB
+      - KC_DB_URL=jdbc:postgresql://$PG_HOST/$KC_PG_DATABASE
+      - KC_DB_USERNAME=$KC_PG_USERNAME
+      - KC_DB_PASSWORD=$KC_PG_PASSWORD
+      - KC_DB_SCHEMA=$KC_PG_SCHEMA
+      - KC_BOOTSTRAP_ADMIN_USERNAME=$KEYCLOAK_ADMIN
+      - KC_BOOTSTRAP_ADMIN_PASSWORD=$KEYCLOAK_ADMIN_PASSWORD
+      - KC_HTTP_ENABLED=$KC_HTTP_ENABLED
+      #- KC_HTTPS_CERTIFICATE_FILE=/etc/letsencrypt/live/$IPA_DOMAIN/fullchain.pem
+      #- KC_HTTPS_CERTIFICATE_KEY_FILE=/etc/letsencrypt/live/$IPA_DOMAIN/privkey.pem
+      - KC_HOSTNAME=http://$KC_HOSTNAME
+      - KC_HTTPS_KEYSTORE_FILE=$KC_HTTPS_KEYSTORE_FILE
+      - KC_HTTPS_KEYSTORE_PASSWORD=$KC_HTTPS_KEYSTORE_PASSWORD
+      
     ports:
+      - "$KC_HTTPS_PORT:8443"
       - "8080:8080"
       - "9000:9000"
+    networks:
+      ipa-network:
+        ipv4_address: 192.168.43.50
+    volumes:
+      - /etc/letsencrypt/:/etc/letsencrypt/:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -90,18 +107,46 @@ services:
 
   postgres:
     image: postgres:15
+    shm_size: 128m
+    env_file:
+      - stack.env
     environment:
-      POSTGRES_DB: $KC_DB
-      POSTGRES_USER: $KC_DB_USERNAME
-      POSTGRES_PASSWORD: $KC_DB_PASSWORD
+      POSTGRES_DB: $PG_DB
+      POSTGRES_USER: $PG_DB_USERNAME
+      POSTGRES_PASSWORD: $PG_DB_PASSWORD
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - $IPA_DATA_PATH/postgres:/var/lib/postgresql/data
+      - $IPA_DATA_PATH/initdb.sh:/docker-entrypoint-initdb.d/initdb.sh
+    networks:
+      ipa-network:
+        ipv4_address: 192.168.43.51
+    ports:
+      - 5432:5432
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U keycloak"]
       interval: 10s
       timeout: 5s
       retries: 5
 
-volumes:
-  freeipa_data: {}
-  postgres_data: {}
+  metabase:
+    image: metabase/metabase:latest
+    depends_on:
+      - postgres
+    ports:
+      - 3000:3000
+    networks:
+      ipa-network:
+        ipv4_address: 192.168.43.52
+
+
+networks:
+  ipa-network:
+    name: ipa-network
+    driver: macvlan
+    driver_opts:
+      parent: br42
+    ipam:
+      config:
+        - subnet: "192.168.42.0/23"
+          ip_range: "192.168.43.48/29"
+          gateway: "192.168.42.1"
