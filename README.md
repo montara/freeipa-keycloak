@@ -1,6 +1,8 @@
 # freeipa-keycloak
  A Docker Compose configuration for FreeIPA and Keycloak in the same stack.
 
+⚠️ This is a work in progress and is not fully functional. ⚠️
+
 ## FreeIPA Preparation
 ### Environment File
  Create a file named `.env` at the root of the checked out repo and populate it with the following variables defined:
