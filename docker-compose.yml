@@ -31,8 +31,10 @@ services:
       - --admin-password=$IPA_ADMIN_PASSWORD
       - --no-host-dns
       - --unattended
+    networks:
+      ipa-network:
+        ipv4_address: $IPA_SERVER_IP
     ports:
-
       - "80:80"
       - "443:443"
       - "389:389"
@@ -69,11 +71,11 @@ services:
       
     ports:
       - "$KC_HTTPS_PORT:8443"
-      - "8080:8080"
+      - "18080:18080"
       - "9000:9000"
     networks:
       ipa-network:
-        ipv4_address: 192.168.43.50
+        ipv4_address: $KC_SERVER_IP
     volumes:
       - /etc/letsencrypt/:/etc/letsencrypt/:ro
     depends_on:
@@ -126,6 +128,7 @@ networks:
       parent: $MACVLAN_PARENT_INTERFACE
     ipam:
       config:
-        - subnet: "192.168.42.0/23"
-          ip_range: "192.168.43.48/29"
-          gateway: "192.168.42.1"
+        - subnet: $MACVLAN_SUBNET
+          ip_range: $MACVLAN_IP_RANGE
+          gateway: $MACVLAN_GATEWAY
+          
