@@ -2,19 +2,20 @@
 
 services:
   freeipa:
+    cgroup: host
     image: freeipa/freeipa-server:almalinux-10
     restart: unless-stopped
-    hostname: $KC_HOSTNAME
+    hostname: $IPA_SERVER_HOSTNAME
     environment:
-      IPA_SERVER_HOSTNAME: $KC_HOSTNAME
+      IPA_SERVER_HOSTNAME: $IPA_SERVER_HOSTNAME
       TZ: "America/Chicago"
     tty: true
     stdin_open: true
     cap_add:
-      - NET_ADMIN
+      - ALL
     volumes:
       - /etc/localtime:/etc/localtime:ro
-      - /sys/fs/cgroup:/sys/fs/cgroup:ro
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
       - $IPA_DATA_PATH:/data
     #sysctls:
     #  - net.ipv6.conf.all.disable_ipv6=0
@@ -23,12 +24,14 @@ services:
       - "seccomp:unconfined"
     command:
       - -U
+      - -N
       - --domain=$IPA_DOMAIN
       - --realm=$IPA_REALM
       - --http-pin=$IPA_ADMIN_PASSWORD
       - --dirsrv-pin=$IPA_DS_PASSWORD
       - --ds-password=$IPA_DS_PASSWORD
       - --admin-password=$IPA_ADMIN_PASSWORD
+      - --skip-mem-check
       - --no-host-dns
       - --unattended
     networks:
@@ -81,11 +84,11 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/health/live"]
-      interval: 10s
-      timeout: 10s
-      retries: 20
+    # healthcheck:
+    #   test: ["CMD", "curl", "-f", "http://localhost:9000/health/live"]
+    #   interval: 10s
+    #   timeout: 10s
+    #   retries: 20
 
   postgres:
     image: postgres:15
