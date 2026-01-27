@@ -1,7 +1,9 @@
 # freeipa-keycloak
  A Docker Compose configuration for FreeIPA and Keycloak in the same stack.
 
-⚠️ This is a work in progress and is not fully functional. ⚠️
+Note: This project is now ready for experimental use.
+
+Use at your own risk — some features may be incomplete. Feedback and issues are welcome; please open an issue on the repository.
 
 ## FreeIPA Preparation
 ### Environment File
